@@ -25,23 +25,27 @@ public class ChatServicios {
 
 	@Autowired private com.upc.agrodirecto.repository.LoteRepositorio loteRepositorio;
     @org.springframework.transaction.annotation.Transactional
-    public void crearParaLote(com.upc.agrodirecto.entidades.Lote l) {
-        if(l.getTransportista()==null)return;
-        for(var c:l.getCargas()) {
-            if("cancelada".equals(c.getEstadoCarga())) continue;
-            Usuario p=c.getProductor();
-            if(!solicitudChatRepositorio.existsByProductor_IdUsuarioAndTransportista_IdUsuarioAndLote_IdLote(p.getIdUsuario(),l.getTransportista().getIdUsuario(),l.getIdLote())) {
-                SolicitudChat s=new SolicitudChat();s.setProductor(p);s.setTransportista(l.getTransportista());s.setLote(l);s.setEstadoSolicitud("pendiente");s.setFechaSolicitud(LocalDateTime.now());solicitudChatRepositorio.saveAndFlush(s);
+    public List<SolicitudChat> solicitar(Integer id, Integer idProductor, Usuario u) {
+        var l = loteRepositorio.bloquearPorId(id).orElseThrow();
+        if (l.getTransportista() == null || !List.of("formandose", "confirmado", "en_transito", "con_retraso").contains(l.getEstadoLote()))
+            throw new IllegalStateException("Lote sin transportista o finalizado");
+        int rol = u.getRol().getIdRol();
+        boolean esTransportista = rol == 2 && l.getTransportista().getIdUsuario().equals(u.getIdUsuario());
+        if (rol == 1) idProductor = u.getIdUsuario();
+        else if (!esTransportista && rol != 3) throw new org.springframework.security.access.AccessDeniedException("No perteneces al lote");
+        final Integer objetivo = idProductor;
+        var participantes = l.getCargas().stream().filter(c -> !"cancelada".equals(c.getEstadoCarga()))
+            .map(c -> c.getProductor()).filter(p -> objetivo == null || p.getIdUsuario().equals(objetivo))
+            .collect(java.util.stream.Collectors.toMap(Usuario::getIdUsuario, p -> p, (a,b) -> a));
+        if (participantes.isEmpty()) throw new org.springframework.security.access.AccessDeniedException("El productor no pertenece al lote");
+        for (Usuario p : participantes.values()) {
+            if (!solicitudChatRepositorio.existsByProductor_IdUsuarioAndTransportista_IdUsuarioAndLote_IdLote(p.getIdUsuario(), l.getTransportista().getIdUsuario(), id)) {
+                SolicitudChat s = new SolicitudChat(); s.setProductor(p); s.setTransportista(l.getTransportista());
+                s.setLote(l); s.setEstadoSolicitud("pendiente"); s.setFechaSolicitud(LocalDateTime.now());
+                solicitudChatRepositorio.saveAndFlush(s);
             }
         }
-    }
-    @org.springframework.transaction.annotation.Transactional
-    public List<SolicitudChat> solicitar(Integer id,Usuario u) {
-        var l=loteRepositorio.bloquearPorId(id).orElseThrow();
-        boolean participa=u.getRol().getIdRol()==3 || (l.getTransportista()!=null && l.getTransportista().getIdUsuario().equals(u.getIdUsuario())) || l.getCargas().stream().anyMatch(c->c.getProductor().getIdUsuario().equals(u.getIdUsuario()));
-        if(!participa)throw new org.springframework.security.access.AccessDeniedException("No perteneces al lote");
-        if(l.getTransportista()==null || !List.of("formandose","confirmado","en_transito","con_retraso").contains(l.getEstadoLote()))throw new IllegalStateException("Lote sin transportista o finalizado");
-        crearParaLote(l);return listarSolicitudes(null,u).stream().filter(s->s.getLote().getIdLote().equals(id)).toList();
+        return listarSolicitudes(null, u).stream().filter(s -> s.getLote().getIdLote().equals(id)).toList();
     }
     public List<SolicitudChat> listarSolicitudes(String estado, Usuario usuario) {
         return solicitudChatRepositorio.listarPorEstado(estado).stream()
@@ -74,7 +78,8 @@ public class ChatServicios {
 		return solicitudChatRepositorio.save(solicitud);
 	}
 
-	public MensajeChat enviarMensaje(Integer idSolicitud, MensajeChatRequest req, Integer idEmisorAutenticado) {
+	@org.springframework.transaction.annotation.Transactional
+    public MensajeChat enviarMensaje(Integer idSolicitud, MensajeChatRequest req, Integer idEmisorAutenticado) {
 		SolicitudChat solicitud = solicitudChatRepositorio.findById(idSolicitud).orElseThrow();
 		if (!"aprobado".equals(solicitud.getEstadoSolicitud())) {
 			throw new org.springframework.security.access.AccessDeniedException("El chat no está aprobado todavía");
@@ -90,7 +95,7 @@ public class ChatServicios {
 		MensajeChat mensaje = new MensajeChat();
 		mensaje.setSolicitud(solicitud);
 		mensaje.setUsuarioEmisor(emisor);
-		mensaje.setContenido(req.contenido());
+		mensaje.setContenido(req.contenido().trim());
 		mensaje.setFechaEnvio(LocalDateTime.now());
 		return mensajeChatRepositorio.save(mensaje);
 	}

@@ -105,8 +105,6 @@ public class CargaServicios {
 		carga.setLote(lote);
 		carga.setEstadoCarga("confirmada_en_lote");
         Carga guardada=cargaRepositorio.saveAndFlush(carga);
-        // Cargar colección después de guardar la relación.
-        chats.crearParaLote(lote);
         return guardada;
 	}
 }

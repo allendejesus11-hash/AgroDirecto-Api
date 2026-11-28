@@ -34,14 +34,26 @@ public class LoteServicios {
 		return loteRepositorio.buscarDetalleConCargas(idLote).orElseThrow();
 	}
 
+    @Transactional(readOnly = true)
+    public String codigoEntrega(Integer idLote, Usuario productor) {
+        Lote lote = loteRepositorio.findById(idLote).orElseThrow();
+        if (productor.getRol().getIdRol() != 1 || lote.getCargas().stream().noneMatch(c ->
+                c.getProductor().getIdUsuario().equals(productor.getIdUsuario()) && !"cancelada".equals(c.getEstadoCarga()))) {
+            throw new org.springframework.security.access.AccessDeniedException("Solo los productores participantes pueden consultar el código de entrega");
+        }
+        if (!List.of("formandose", "confirmado", "en_transito", "con_retraso").contains(lote.getEstadoLote()))
+            throw new IllegalStateException("El código ya no está disponible para este lote");
+        return lote.getCodigoEntrega();
+    }
+
 	@Transactional
 	public Lote confirmarEntrega(Integer idLote, ConfirmarEntregaRequest req, Integer idTransportistaAutenticado) {
 		Lote lote = loteRepositorio.bloquearPorId(idLote).orElseThrow();
 		if (lote.getTransportista() == null || !lote.getTransportista().getIdUsuario().equals(idTransportistaAutenticado)) {
 			throw new org.springframework.security.access.AccessDeniedException("El lote no pertenece al transportista autenticado");
 		}
-		if (req.codigoValidacion() == null || !req.codigoValidacion().trim().equalsIgnoreCase(lote.getCodigoLote())) {
-			throw new IllegalArgumentException("El código QR/manual no coincide con el código del lote");
+		if (req.codigoValidacion() == null || !req.codigoValidacion().trim().equalsIgnoreCase(lote.getCodigoEntrega())) {
+			throw new IllegalArgumentException("El código de entrega es incorrecto");
 		}
 		if (!List.of("en_transito", "con_retraso").contains(lote.getEstadoLote())) {
 			throw new IllegalStateException("El lote no esta en transito, no se puede confirmar entrega");

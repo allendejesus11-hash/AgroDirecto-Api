@@ -22,6 +22,10 @@ public class Lote {
 
 	private String codigoLote;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "codigo_entrega", nullable = false, unique = true, length = 16)
+    private String codigoEntrega = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase(java.util.Locale.ROOT);
+
 	@ManyToOne
 	@JoinColumn(name = "id_transportista")
 	private Usuario transportista;

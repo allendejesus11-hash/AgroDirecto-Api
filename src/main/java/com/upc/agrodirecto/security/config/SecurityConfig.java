@@ -83,6 +83,7 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/lotes/admin").hasRole("ADMINISTRADOR")
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/precios-mercado/importar", "/api/v1/lotes/consolidar").hasRole("ADMINISTRADOR")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/lotes/*/codigo-entrega").hasRole("PRODUCTOR")
                         .requestMatchers(org.springframework.http.HttpMethod.PATCH, "/api/v1/lotes/*/confirmar-flete").hasRole("PRODUCTOR")
                         .requestMatchers(org.springframework.http.HttpMethod.PATCH, "/api/v1/lotes/*/iniciar").hasRole("TRANSPORTISTA")
                         .requestMatchers(org.springframework.http.HttpMethod.PATCH, "/api/v1/lotes/*/puntos-ruta").hasRole("ADMINISTRADOR")

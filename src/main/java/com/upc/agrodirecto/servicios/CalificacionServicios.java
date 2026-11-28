@@ -25,14 +25,15 @@ public class CalificacionServicios {
 	@Autowired
 	private UsuarioRepositorio usuarioRepositorio;
 
-	public Calificacion calificar(CalificacionRequest req, Integer idProductor) {
+	@org.springframework.transaction.annotation.Transactional
+    public Calificacion calificar(CalificacionRequest req, Integer idProductor) {
 		if (req.estrellas() == null || req.estrellas() < 1 || req.estrellas() > 5 || req.recomienda() == null) {
 			throw new IllegalArgumentException("La calificación requiere entre 1 y 5 estrellas e indicar si recomienda");
 		}
+		Lote lote = loteRepositorio.bloquearPorId(req.idLote()).orElseThrow();
 		if (calificacionRepositorio.countByLote_IdLoteAndProductor_IdUsuario(req.idLote(), idProductor) > 0) {
 			throw new IllegalStateException("Este productor ya califico este lote");
 		}
-		Lote lote = loteRepositorio.findById(req.idLote()).orElseThrow();
 		if (!"entregado".equals(lote.getEstadoLote())) {
 			throw new IllegalStateException("Solo se puede calificar un lote entregado");
 		}

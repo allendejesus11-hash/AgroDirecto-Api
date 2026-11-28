@@ -12,7 +12,7 @@
    Cobertura pensada para poder probar en Swagger el 80% de
    endpoints ya implementados: login/registro, publicar carga,
    listar/filtrar, aprobar chat + mandar mensaje, calificar,
-   confirmar entrega QR, reportar retraso, saldo, gastos de
+   confirmar entrega mediante código, reportar retraso, saldo, gastos de
    viaje y suscripcion premium.
    ============================================================ */
 

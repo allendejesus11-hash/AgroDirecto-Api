@@ -36,7 +36,7 @@ public class ConsolidacionServicios {
   if(peso+lotes.pesoReservado(t.getIdUsuario())>t.getCapacidadToneladas()*1000) throw new IllegalStateException("Capacidad disponible insuficiente");
   Lote l=new Lote(); l.setCodigoLote("L-"+UUID.randomUUID().toString().substring(0,12).toUpperCase()); l.setTransportista(t); l.setEstadoLote("formandose"); l.setFechaCreacion(LocalDateTime.now()); l.setOrigen(base.getProductor().getDistrito()); l.setDestino(destino); l.setLatitudOrigen(base.getLatitudAcopio());l.setLongitudOrigen(base.getLongitudAcopio());l.setLatitudDestino(base.getLatitudDestino());l.setLongitudDestino(base.getLongitudDestino()); l.setFechaSalida(base.getFechaRecojo().atStartOfDay());l.setFleteTotal(req.fleteTotal());l.setPorcentajeComision(5.0);l.setMontoComision(Math.round(req.fleteTotal()*5)/100.0);l.setMontoNeto(req.fleteTotal()-l.getMontoComision());l.setEstadoPago("pendiente");
   lotes.save(l); for(Carga c:grupo){c.setLote(l);c.setEstadoCarga("en_revision");cargas.save(c);} l.setCargas(new ArrayList<>(grupo));
-  chats.crearParaLote(l); avisar(t,"Nuevo lote asignado",l.getCodigoLote()); for(Usuario p:grupo.stream().map(Carga::getProductor).collect(java.util.stream.Collectors.toMap(Usuario::getIdUsuario,u->u,(a,b)->a)).values())avisar(p,"Confirma tu flete",l.getCodigoLote()); return l;
+  avisar(t,"Nuevo lote asignado",l.getCodigoLote()); for(Usuario p:grupo.stream().map(Carga::getProductor).collect(java.util.stream.Collectors.toMap(Usuario::getIdUsuario,u->u,(a,b)->a)).values())avisar(p,"Confirma tu flete",l.getCodigoLote()); return l;
  }
  @Transactional public Lote confirmar(Integer id,Usuario p){
   Lote l=lotes.bloquearPorId(id).orElseThrow(); if(p.getRol().getIdRol()!=1||l.getCargas().stream().noneMatch(c->c.getProductor().getIdUsuario().equals(p.getIdUsuario())))throw new AccessDeniedException("No perteneces al lote");
@@ -49,7 +49,7 @@ public class ConsolidacionServicios {
   if(!"confirmado".equals(l.getEstadoLote()))throw new IllegalStateException("El lote debe estar confirmado");
   Coordenadas.validar(l.getLatitudOrigen(),l.getLongitudOrigen(),false);Coordenadas.validar(l.getLatitudDestino(),l.getLongitudDestino(),false);
   if(l.getCargas().isEmpty()||l.getCargas().stream().anyMatch(c->!"confirmada_en_lote".equals(c.getEstadoCarga())))throw new IllegalStateException("Faltan cargas confirmadas");
-  l.setEstadoLote("en_transito");l.setFechaSalida(LocalDateTime.now());for(Carga c:l.getCargas()){c.setEstadoCarga("en_transito");cargas.save(c);}chats.crearParaLote(l);return lotes.save(l);
+  l.setEstadoLote("en_transito");l.setFechaSalida(LocalDateTime.now());for(Carga c:l.getCargas()){c.setEstadoCarga("en_transito");cargas.save(c);}return lotes.save(l);
  }
  private void avisar(Usuario u,String titulo,String msg){Notificacion n=new Notificacion();n.setUsuario(u);n.setTitulo(titulo);n.setMensaje(msg);n.setLeida(false);n.setFechaCreacion(LocalDateTime.now());notificaciones.save(n);}
  static double distancia(double a,double b,double c,double d){double x=Math.toRadians(c-a),y=Math.toRadians(d-b);double h=Math.pow(Math.sin(x/2),2)+Math.cos(Math.toRadians(a))*Math.cos(Math.toRadians(c))*Math.pow(Math.sin(y/2),2);return 6371*2*Math.asin(Math.sqrt(Math.min(1,h)));}

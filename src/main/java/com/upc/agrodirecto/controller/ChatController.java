@@ -22,7 +22,7 @@ public class ChatController {
 	private AuthenticatedUserService authenticatedUserService;
 
 	@PostMapping("/lote/{idLote}")
-    public List<ChatVista> solicitar(@PathVariable Integer idLote){return chatServicios.solicitar(idLote,authenticatedUserService.getCurrentUser()).stream().map(ChatController::vista).toList();}
+    public List<ChatVista> solicitar(@PathVariable Integer idLote, @RequestParam(required = false) Integer idProductor){return chatServicios.solicitar(idLote,idProductor,authenticatedUserService.getCurrentUser()).stream().map(ChatController::vista).toList();}
     @GetMapping
 	public List<ChatVista> listar(@RequestParam(required = false) String estado) {
 		return chatServicios.listarSolicitudes(estado, authenticatedUserService.getCurrentUser()).stream().map(ChatController::vista).toList();

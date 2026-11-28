@@ -9,6 +9,7 @@ import com.upc.agrodirecto.servicios.LoteServicios;
 import com.upc.agrodirecto.security.service.AuthenticatedUserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
 import jakarta.validation.Valid;
 
 @RestController
@@ -54,6 +55,12 @@ public class LoteController {
     @PatchMapping("/{idLote}/ubicacion")
     public Lote actualizarUbicacion(@PathVariable Integer idLote, @Valid @RequestBody UbicacionLoteRequest req) {
         return loteServicios.actualizarUbicacion(idLote, req, authenticatedUserService.getCurrentUser());
+    }
+
+    @GetMapping("/{idLote}/codigo-entrega")
+    public ResponseEntity<java.util.Map<String,String>> codigoEntrega(@PathVariable Integer idLote) {
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+            .body(java.util.Map.of("codigoEntrega", loteServicios.codigoEntrega(idLote, authenticatedUserService.getCurrentUser())));
     }
 
 	@PatchMapping("/{idLote}/confirmar-entrega")
