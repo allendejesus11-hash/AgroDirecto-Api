@@ -46,13 +46,17 @@ public class ReporteServicios {
         return Map.of("mes", periodo.toString(), "totalTransado", total, "comisionAcumulada", comision);
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Object> ahorroProductor(Integer idProductor) {
         List<Carga> cargas = cargaRepositorio.listarCargasEntregadasPorProductor(idProductor);
         double ahorroTemporada = 0.0;
-        double ahorroMes = 0.0;
+        double ahorroAnual = 0.0;
         Set<Integer> lotesContados = new HashSet<>();
         YearMonth mesActual = YearMonth.now();
+        Map<YearMonth, Double> ahorroMensual = new LinkedHashMap<>();
+        for (int i = 5; i >= 0; i--) ahorroMensual.put(mesActual.minusMonths(i), 0.0);
         for (Carga carga : cargas) {
+            if ("cancelada".equals(carga.getEstadoCarga())) continue;
             Lote lote = carga.getLote();
             if (lote == null || lote.getFleteTotal() == null || carga.getTarifaPropuesta() == null) continue;
             Double pesoTotal = cargaRepositorio.sumarPesoPorLote(lote.getIdLote());
@@ -62,12 +66,20 @@ public class ReporteServicios {
             double costoCompartido = lote.getFleteTotal() * (carga.getPesoKg() / pesoTotal);
             double ahorro = Math.max(0.0, carga.getTarifaPropuesta() - costoCompartido);
             ahorroTemporada += ahorro;
-            if (lote.getFechaLlegada() != null && YearMonth.from(lote.getFechaLlegada()).equals(mesActual)) ahorroMes += ahorro;
+            if (lote.getFechaLlegada() != null) {
+                YearMonth mesEntrega = YearMonth.from(lote.getFechaLlegada());
+                if (ahorroMensual.containsKey(mesEntrega)) ahorroMensual.merge(mesEntrega, ahorro, Double::sum);
+                if (mesEntrega.getYear() == mesActual.getYear() && !mesEntrega.isAfter(mesActual)) ahorroAnual += ahorro;
+            }
             lotesContados.add(lote.getIdLote());
         }
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("ahorroTemporada", redondear(ahorroTemporada));
-        respuesta.put("ahorroMesActual", redondear(ahorroMes));
+        respuesta.put("ahorroMesActual", redondear(ahorroMensual.get(mesActual)));
+        respuesta.put("ahorroAnual", redondear(ahorroAnual));
+        respuesta.put("ahorroPorMes", ahorroMensual.entrySet().stream()
+                .map(e -> Map.of("mes", e.getKey().toString(), "ahorro", redondear(e.getValue())))
+                .toList());
         respuesta.put("totalViajes", (long) lotesContados.size());
         return respuesta;
     }
